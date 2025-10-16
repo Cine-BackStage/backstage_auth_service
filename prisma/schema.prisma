@@ -1,0 +1,122 @@
+// Backstage Authentication Service - Prisma Schema
+// This schema includes only authentication-relevant tables for the auth microservice
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ===== ENUMS =====
+
+enum EmployeeRole {
+  CASHIER
+  MANAGER
+  ADMIN
+  MAINTENANCE
+  SECURITY
+
+  @@map("employee_role")
+}
+
+enum SubscriptionPlan {
+  BASIC
+  PREMIUM
+  ENTERPRISE
+
+  @@map("subscription_plan")
+}
+
+// ===== AUTHENTICATION TABLES =====
+
+model Company {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String   @db.VarChar(200)
+  cnpj      String   @unique @db.VarChar(18)
+  tradeName String?  @map("trade_name") @db.VarChar(200)
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+
+  // Relations
+  employees    Employee[]
+  subscription CompanySubscription?
+
+  @@index([isActive])
+  @@index([cnpj])
+  @@map("company")
+}
+
+model CompanySubscription {
+  companyId    String           @id @map("company_id") @db.Uuid
+  plan         SubscriptionPlan
+  startDate    DateTime         @map("start_date") @db.Date
+  endDate      DateTime?        @map("end_date") @db.Date
+  maxEmployees Int              @map("max_employees")
+  maxRooms     Int              @map("max_rooms")
+  isActive     Boolean          @default(true) @map("is_active")
+  monthlyFee   Decimal          @map("monthly_fee") @db.Decimal(10, 2)
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt    DateTime         @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+
+  // Relations
+  company Company @relation(fields: [companyId], references: [id])
+
+  @@map("company_subscription")
+}
+
+model SystemAdmin {
+  id           String    @id @default(uuid()) @db.Uuid
+  username     String    @unique @db.VarChar(50)
+  email        String    @unique @db.VarChar(200)
+  passwordHash String    @map("password_hash") @db.VarChar(255)
+  isActive     Boolean   @default(true) @map("is_active")
+  lastLogin    DateTime? @map("last_login") @db.Timestamp(6)
+  createdAt    DateTime  @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt    DateTime  @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+
+  @@map("system_admin")
+}
+
+model Person {
+  cpf       String   @id @db.VarChar(11)
+  fullName  String   @map("full_name") @db.VarChar(200)
+  email     String   @db.VarChar(200)
+  phone     String   @db.VarChar(20)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+
+  // Relations
+  employees Employee[]
+
+  @@index([email])
+  @@map("person")
+}
+
+model Employee {
+  cpf          String       @db.VarChar(11)
+  companyId    String       @map("company_id") @db.Uuid
+  employeeId   String       @map("employee_id") @db.VarChar(20)
+  role         EmployeeRole
+  hireDate     DateTime     @map("hire_date") @db.Date
+  isActive     Boolean      @default(true) @map("is_active")
+  passwordHash String?      @map("password_hash") @db.VarChar(255)
+  permissions  Json?
+  lastLogin    DateTime?    @map("last_login") @db.Timestamp(6)
+  createdAt    DateTime     @default(now()) @map("created_at") @db.Timestamp(6)
+  updatedAt    DateTime     @default(now()) @updatedAt @map("updated_at") @db.Timestamp(6)
+
+  // Relations
+  company Company @relation(fields: [companyId], references: [id])
+  person  Person  @relation(fields: [cpf], references: [cpf])
+
+  @@id([cpf, companyId])
+  @@unique([companyId, employeeId])
+  @@index([companyId])
+  @@index([companyId, isActive])
+  @@index([companyId, role])
+  @@map("employee")
+}
